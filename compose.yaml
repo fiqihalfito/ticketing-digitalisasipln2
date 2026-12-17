@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: docker.io/library/postgres:18
+    container_name: ticketing-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fiqih
+      POSTGRES_PASSWORD: fiqih
+      POSTGRES_DB: ticketing_db
+    ports:
+      - "5401:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+
+volumes:
+  postgres_data:
