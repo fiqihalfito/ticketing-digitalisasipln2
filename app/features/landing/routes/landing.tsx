@@ -4,6 +4,7 @@ import { LandingFeatures } from "~/features/landing/components/landing-features"
 import { LandingFooter } from "~/features/landing/components/landing-footer";
 import { LandingHeader } from "~/features/landing/components/landing-header";
 import { LandingHero } from "~/features/landing/components/landing-hero";
+import { getOptionalUser } from "~/lib/auth.server";
 
 export function meta({}: Route.MetaArgs) {
   return [
@@ -16,12 +17,19 @@ export function meta({}: Route.MetaArgs) {
   ];
 }
 
-export default function LandingPage() {
+export async function loader({ request }: Route.LoaderArgs) {
+  const ctx = await getOptionalUser(request);
+  return {
+    userHomePath: ctx?.defaultHomePath ?? null,
+  };
+}
+
+export default function LandingPage({ loaderData }: Route.ComponentProps) {
   return (
     <div className="flex min-h-svh flex-col bg-background text-foreground">
-      <LandingHeader />
+      <LandingHeader userHomePath={loaderData.userHomePath} />
       <main className="flex-1">
-        <LandingHero />
+        <LandingHero userHomePath={loaderData.userHomePath} />
         <LandingFeatures />
       </main>
       <LandingFooter />

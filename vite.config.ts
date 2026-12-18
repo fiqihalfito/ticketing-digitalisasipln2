@@ -7,4 +7,16 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
+  ssr: {
+    external: ["bun"],
+  },
+  environments: {
+    ssr: {
+      build: {
+        rollupOptions: {
+          external: ["bun"],
+        },
+      },
+    },
+  },
 });

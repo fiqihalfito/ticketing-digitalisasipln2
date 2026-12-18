@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, LogIn } from "lucide-react";
+import { AlertCircle, ArrowLeft, LogIn } from "lucide-react";
 import { Form, Link, useNavigation } from "react-router";
 
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
@@ -20,30 +20,24 @@ import {
 import { Input } from "~/components/ui/input";
 import { Spinner } from "~/components/ui/spinner";
 
-export type LoginActionData =
-  | {
-      ok: false;
-      errors: {
-        email?: string;
-        password?: string;
-      };
-      values: {
-        email: string;
-      };
-    }
-  | {
-      ok: true;
-      message: string;
-      values: {
-        email: string;
-      };
-    };
+export type LoginActionData = {
+  ok: false;
+  errors: {
+    email?: string;
+    password?: string;
+    form?: string;
+  };
+  values: {
+    email: string;
+  };
+};
 
 interface LoginFormProps {
   actionData?: LoginActionData;
+  redirectTo?: string;
 }
 
-export function LoginForm({ actionData }: LoginFormProps) {
+export function LoginForm({ actionData, redirectTo }: LoginFormProps) {
   const navigation = useNavigation();
   const isSubmitting = navigation.state === "submitting";
   const errors = actionData && !actionData.ok ? actionData.errors : undefined;
@@ -58,15 +52,19 @@ export function LoginForm({ actionData }: LoginFormProps) {
       </CardHeader>
 
       <CardContent className="flex flex-col gap-6">
-        {actionData?.ok ? (
-          <Alert>
-            <CheckCircle2 />
-            <AlertTitle>Validasi Berhasil</AlertTitle>
-            <AlertDescription>{actionData.message}</AlertDescription>
+        {errors?.form ? (
+          <Alert variant="destructive">
+            <AlertCircle />
+            <AlertTitle>Gagal Masuk</AlertTitle>
+            <AlertDescription>{errors.form}</AlertDescription>
           </Alert>
         ) : null}
 
         <Form method="post" noValidate className="flex flex-col gap-6">
+          {redirectTo ? (
+            <input type="hidden" name="redirectTo" value={redirectTo} />
+          ) : null}
+
           <FieldGroup>
             <Field data-invalid={Boolean(errors?.email) || undefined}>
               <FieldLabel htmlFor="email">Email</FieldLabel>
@@ -74,7 +72,7 @@ export function LoginForm({ actionData }: LoginFormProps) {
                 id="email"
                 name="email"
                 type="email"
-                placeholder="nama@pln.co.id"
+                placeholder="nama@iconpln.co.id"
                 autoComplete="email"
                 defaultValue={actionData?.values?.email ?? ""}
                 aria-invalid={Boolean(errors?.email) || undefined}
@@ -94,7 +92,9 @@ export function LoginForm({ actionData }: LoginFormProps) {
                 aria-invalid={Boolean(errors?.password) || undefined}
                 required
               />
-              {errors?.password ? <FieldError>{errors.password}</FieldError> : null}
+              {errors?.password ? (
+                <FieldError>{errors.password}</FieldError>
+              ) : null}
             </Field>
           </FieldGroup>
 
@@ -110,7 +110,12 @@ export function LoginForm({ actionData }: LoginFormProps) {
       </CardContent>
 
       <CardFooter className="justify-center">
-        <Button variant="ghost" size="sm" render={<Link to="/" />} nativeButton={false}>
+        <Button
+          variant="ghost"
+          size="sm"
+          render={<Link to="/" />}
+          nativeButton={false}
+        >
           <ArrowLeft data-icon="inline-start" />
           Kembali ke Beranda
         </Button>
