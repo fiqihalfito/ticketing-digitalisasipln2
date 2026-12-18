@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { createCookie } from "react-router";
 import { db } from "~/db";
@@ -67,7 +66,11 @@ export async function createUserSession(
   userId: string,
   request: Request
 ): Promise<string> {
-  const token = randomBytes(32).toString("hex");
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(
+    ""
+  );
   const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
   const ipAddress =
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;

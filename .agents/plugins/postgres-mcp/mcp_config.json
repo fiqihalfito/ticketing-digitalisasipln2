@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "postgres": {
+      "command": "bunx",
+      "args": [
+        "@microsoft/postgres-mcp",
+        "run"
+      ],
+      "env": {
+        "DATABASE_URL": "postgresql://fiqih:fiqih@localhost:5401/ticketing_db"
+      }
+    }
+  }
+}

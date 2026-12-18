@@ -6,7 +6,6 @@ import { z } from "zod";
 import type { Route } from "./+types/new-ticket";
 import { TiptapEditor } from "~/components/rich-text/tiptap-editor";
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
   Card,
@@ -40,8 +39,12 @@ import {
   orgSubTeamsTable,
   orgTeamsTable,
 } from "~/db/schema";
+import {
+  SelectedAttachmentGrid,
+  useAttachmentSelection,
+} from "~/features/tickets/components/attachment-preview-grid";
+import { ATTACHMENT_ACCEPT_ATTR } from "~/lib/attachment-rules";
 import { requireUser } from "~/lib/auth.server";
-import { formatFileSize } from "~/lib/format";
 import { createTicket } from "~/lib/tickets.server";
 import { isTiptapEmpty, parseTiptapJson } from "~/lib/tiptap";
 
@@ -202,8 +205,14 @@ export default function NewTicketPage({
   const [priority, setPriority] = React.useState<string>(
     actionData?.values?.priority || "medium"
   );
-  const [selectedFiles, setSelectedFiles] = React.useState<File[]>([]);
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const {
+    fileInputRef,
+    selectedFiles,
+    fileError,
+    handleFileChange,
+    removeFile,
+    clearFiles,
+  } = useAttachmentSelection();
 
   const serviceItems = React.useMemo(
     () => [
@@ -434,10 +443,9 @@ export default function NewTicketPage({
                     id="ticket-files"
                     type="file"
                     name="attachments"
+                    accept={ATTACHMENT_ACCEPT_ATTR}
                     multiple
-                    onChange={(e) =>
-                      setSelectedFiles(Array.from(e.target.files ?? []))
-                    }
+                    onChange={handleFileChange}
                     className="hidden"
                   />
                   <div className="flex flex-wrap items-center gap-2">
@@ -455,30 +463,21 @@ export default function NewTicketPage({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={() => {
-                          setSelectedFiles([]);
-                          if (fileInputRef.current) {
-                            fileInputRef.current.value = "";
-                          }
-                        }}
+                        onClick={clearFiles}
                       >
                         <X data-icon="inline-start" />
                         Hapus Semua
                       </Button>
                     ) : null}
                   </div>
-                  {selectedFiles.length > 0 ? (
-                    <div className="flex flex-wrap gap-2">
-                      {selectedFiles.map((f, idx) => (
-                        <Badge key={`${f.name}-${idx}`} variant="secondary">
-                          {f.name} ({formatFileSize(f.size)})
-                        </Badge>
-                      ))}
-                    </div>
-                  ) : null}
+                  <SelectedAttachmentGrid
+                    files={selectedFiles}
+                    onRemove={removeFile}
+                  />
+                  {fileError ? <FieldError>{fileError}</FieldError> : null}
                 </div>
                 <FieldDescription>
-                  Maksimal 10MB per file (PNG, JPG, PDF, CSV, Excel, Word, TXT, ZIP).
+                  Maksimal 10MB per file, hingga 10 file (PDF, Word, Excel, TXT, dan gambar).
                 </FieldDescription>
               </Field>
             </FieldGroup>

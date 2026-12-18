@@ -4,7 +4,6 @@ import {
   ChevronDown,
   LayoutDashboard,
   LogOut,
-  Plus,
   Ticket,
   Zap,
 } from "lucide-react";
@@ -135,21 +134,6 @@ export default function PortalLayout({ loaderData }: Route.ComponentProps) {
               >
                 <Ticket className="size-4" />
                 <span>Tiket Saya</span>
-              </NavLink>
-
-              <NavLink
-                to="/portal/new"
-                className={({ isActive }) =>
-                  cn(
-                    "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
-                    isActive
-                      ? "bg-primary/10 text-primary"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  )
-                }
-              >
-                <Plus className="size-4" />
-                <span>Buat Tiket</span>
               </NavLink>
 
               {loaderData.showApprovals ? (

@@ -84,6 +84,22 @@ function ActivityIcon({ action }: { action: string }) {
   }
 }
 
+function getActivityNodeStyle(action: string): string {
+  switch (action) {
+    case "created":
+    case "approved":
+    case "confirmed_closed":
+    case "assigned":
+    case "self_assigned":
+      return "border-primary/30 bg-primary/10";
+    case "rejected":
+    case "reopened":
+      return "border-destructive/30 bg-destructive/10";
+    default:
+      return "border-border bg-muted";
+  }
+}
+
 export function TicketActivityTimeline({
   activities,
 }: {
@@ -102,29 +118,44 @@ export function TicketActivityTimeline({
     );
   }
 
+  const sortedActivities = [...activities].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+
   return (
-    <div className="flex flex-col gap-3">
-      {activities.map((item) => (
-        <div
-          key={item.ticketActivityId}
-          className="flex items-start gap-2.5 text-xs"
-        >
-          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-muted/50">
-            <ActivityIcon action={item.action} />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <p className="leading-snug text-foreground">
-              <span className="font-medium">{item.actorName}</span>{" "}
-              <span className="text-muted-foreground">
-                {describeActivity(item.action, item.detail)}
-              </span>
-            </p>
-            <span className="text-muted-foreground">
-              {formatDateTime(item.createdAt)}
+    <ol className="relative flex flex-col">
+      {sortedActivities.map((item, index) => {
+        const isLast = index === sortedActivities.length - 1;
+        return (
+          <li
+            key={item.ticketActivityId}
+            className={`relative flex items-start gap-3 text-xs ${isLast ? "" : "pb-5"}`}
+          >
+            {!isLast && (
+              <span
+                aria-hidden="true"
+                className="absolute top-7 bottom-0 left-3.5 w-px -translate-x-1/2 bg-border"
+              />
+            )}
+            <span
+              className={`relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border ring-4 ring-card ${getActivityNodeStyle(item.action)}`}
+            >
+              <ActivityIcon action={item.action} />
             </span>
-          </div>
-        </div>
-      ))}
-    </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-1 pt-0.5">
+              <p className="leading-snug text-foreground">
+                <span className="font-medium">{item.actorName}</span>{" "}
+                <span className="text-muted-foreground">
+                  {describeActivity(item.action, item.detail)}
+                </span>
+              </p>
+              <time className="text-[11px] text-muted-foreground">
+                {formatDateTime(item.createdAt)}
+              </time>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

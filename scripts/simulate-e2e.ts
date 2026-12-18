@@ -1,4 +1,22 @@
-import assert from "node:assert/strict";
+interface AssertHelper {
+  equal<T>(actual: T, expected: T, message?: string): void;
+  ok(value: unknown, message?: string): asserts value;
+}
+
+const assert: AssertHelper = {
+  equal<T>(actual: T, expected: T, message?: string): void {
+    if (!Object.is(actual, expected)) {
+      throw new Error(
+        message ?? `Expected ${String(expected)}, got ${String(actual)}`
+      );
+    }
+  },
+  ok(value: unknown, message?: string): asserts value {
+    if (!value) {
+      throw new Error(message ?? `Expected truthy value, got ${String(value)}`);
+    }
+  },
+};
 import { eq, inArray } from "drizzle-orm";
 import { db } from "../app/db";
 import {

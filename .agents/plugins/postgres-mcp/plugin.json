@@ -1,0 +1,5 @@
+{
+  "name": "postgres-mcp",
+  "version": "1.0.0",
+  "description": "Project-local PostgreSQL MCP server (@microsoft/postgres-mcp) configured from .env"
+}

@@ -1,26 +1,12 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { S3Client } from "bun";
+import {
+  normalizeMimeType,
+  validateAttachmentFile,
+  validateAttachmentList,
+} from "./attachment-rules";
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-
-const ALLOWED_MIME_TYPES = new Set([
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-  "image/gif",
-  "application/pdf",
-  "text/plain",
-  "text/csv",
-  "application/json",
-  "application/zip",
-  "application/x-zip-compressed",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/msword",
-  "application/vnd.ms-excel",
-]);
+export { normalizeMimeType, validateAttachmentFile, validateAttachmentList };
 
 const LOCAL_STORAGE_ROOT = path.resolve(process.cwd(), "storage/uploads");
 
@@ -37,6 +23,7 @@ function getS3Client(): S3Client | null {
     secretAccessKey,
     endpoint: process.env.S3_ENDPOINT || undefined,
     region: process.env.S3_REGION || "us-east-1",
+    virtualHostedStyle: false,
   });
 }
 
@@ -52,28 +39,6 @@ export interface StoredAttachment {
   fileSize: number;
 }
 
-export function normalizeMimeType(rawType: string | undefined | null): string {
-  const base = (rawType || "application/octet-stream")
-    .split(";")[0]
-    .trim()
-    .toLowerCase();
-  return base || "application/octet-stream";
-}
-
-export function validateAttachmentFile(file: File): string | null {
-  if (file.size <= 0) {
-    return `File "${file.name}" kosong.`;
-  }
-  if (file.size > MAX_FILE_SIZE) {
-    return `File "${file.name}" melebihi batas maksimal 10MB.`;
-  }
-  const mime = normalizeMimeType(file.type);
-  if (!ALLOWED_MIME_TYPES.has(mime)) {
-    return `Tipe file "${file.name}" (${mime}) tidak didukung.`;
-  }
-  return null;
-}
-
 export async function uploadAttachmentFile(
   ticketId: string,
   file: File
@@ -84,27 +49,26 @@ export async function uploadAttachmentFile(
   }
 
   const cleanName = sanitizeFilename(file.name);
-  const key = `tickets/${ticketId}/${randomUUID()}-${cleanName}`;
-  const mimeType = normalizeMimeType(file.type);
-  const buffer = Buffer.from(await file.arrayBuffer());
+  const key = `tickets/${ticketId}/${crypto.randomUUID()}-${cleanName}`;
+  const mimeType = normalizeMimeType(file.type, file.name);
+  const bytes = new Uint8Array(await file.arrayBuffer());
 
   const s3 = getS3Client();
   if (s3) {
-    await s3.write(key, buffer, { type: mimeType });
+    await s3.write(key, bytes, { type: mimeType });
   } else {
     const targetPath = path.resolve(LOCAL_STORAGE_ROOT, key);
     if (!targetPath.startsWith(LOCAL_STORAGE_ROOT + path.sep)) {
       throw new Error("Invalid storage path");
     }
-    await mkdir(path.dirname(targetPath), { recursive: true });
-    await writeFile(targetPath, buffer);
+    await Bun.write(targetPath, bytes);
   }
 
   return {
     key,
     title: file.name,
     mimeType,
-    fileSize: buffer.byteLength,
+    fileSize: bytes.byteLength,
   };
 }
 
@@ -113,13 +77,16 @@ export async function readAttachmentFile(
 ): Promise<{ bytes: Uint8Array; contentType?: string } | null> {
   const s3 = getS3Client();
   if (s3) {
-    const fileRef = s3.file(key);
-    const exists = await fileRef.exists();
-    if (!exists) {
-      return null;
+    try {
+      const fileRef = s3.file(key);
+      const exists = await fileRef.exists();
+      if (exists) {
+        const bytes = new Uint8Array(await fileRef.arrayBuffer());
+        return { bytes };
+      }
+    } catch {
+      // Fall through to local storage fallback
     }
-    const bytes = new Uint8Array(await fileRef.arrayBuffer());
-    return { bytes };
   }
 
   const normalizedKey = key.replace(/^\/+/, "");
@@ -128,8 +95,11 @@ export async function readAttachmentFile(
     return null;
   }
   try {
-    const buf = await readFile(targetPath);
-    return { bytes: new Uint8Array(buf) };
+    const file = Bun.file(targetPath);
+    if (!(await file.exists())) {
+      return null;
+    }
+    return { bytes: await file.bytes() };
   } catch {
     return null;
   }

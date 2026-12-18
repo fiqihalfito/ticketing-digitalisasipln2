@@ -268,11 +268,13 @@ export default function PortalTicketDetailPage({
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-6 lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Deskripsi Permintaan</CardTitle>
+          <Card className="overflow-hidden">
+            <CardHeader className="border-b bg-muted/30 pb-3">
+              <CardTitle className="text-sm font-semibold tracking-tight text-foreground">
+                Deskripsi Permintaan
+              </CardTitle>
             </CardHeader>
-            <CardContent className="flex flex-col gap-4">
+            <CardContent className="flex flex-col gap-4 pt-4">
               <TiptapRenderer content={ticket.description} />
               {loaderData.initialAttachments.length > 0 ? (
                 <>

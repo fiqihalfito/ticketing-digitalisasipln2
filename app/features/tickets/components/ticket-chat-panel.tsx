@@ -1,12 +1,13 @@
 import * as React from "react";
 import {
   Download,
+  ExternalLink,
+  Eye,
   FileText,
   Lock,
   MessageSquare,
   Paperclip,
   Send,
-  X,
 } from "lucide-react";
 import { useFetcher } from "react-router";
 import { TiptapEditor } from "~/components/rich-text/tiptap-editor";
@@ -25,6 +26,12 @@ import { Avatar, AvatarFallback } from "~/components/ui/avatar";
 import { Badge } from "~/components/ui/badge";
 import { Bubble, BubbleContent } from "~/components/ui/bubble";
 import { Button } from "~/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "~/components/ui/dialog";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "~/components/ui/empty";
 import { Field, FieldError, FieldGroup, FieldLabel } from "~/components/ui/field";
 import { Marker, MarkerContent, MarkerIcon } from "~/components/ui/marker";
@@ -43,9 +50,15 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from "~/components/ui/message-scroller";
+import { Skeleton } from "~/components/ui/skeleton";
 import { Spinner } from "~/components/ui/spinner";
 import { Switch } from "~/components/ui/switch";
+import { ATTACHMENT_ACCEPT_ATTR } from "~/lib/attachment-rules";
 import { formatDateTime, formatFileSize, getInitials } from "~/lib/format";
+import {
+  SelectedAttachmentGrid,
+  useAttachmentSelection,
+} from "./attachment-preview-grid";
 
 export interface ChatAttachmentItem {
   ticketChatAttachmentId: string;
@@ -77,50 +90,127 @@ export function AttachmentList({
 }: {
   attachments: ChatAttachmentItem[];
 }) {
+  const [previewImage, setPreviewImage] = React.useState<{
+    href: string;
+    title: string;
+  } | null>(null);
+  const [imageLoading, setImageLoading] = React.useState(false);
+
   if (attachments.length === 0) {
     return null;
   }
 
   return (
-    <AttachmentGroup>
-      {attachments.map((att) => {
-        const href = `/api/attachments/${att.ticketChatAttachmentId}`;
-        const isImage = att.mimeType.startsWith("image/");
-        return (
-          <Attachment key={att.ticketChatAttachmentId} state="done" size="sm">
-            <AttachmentMedia variant={isImage ? "image" : "icon"}>
-              {isImage ? (
-                <img src={href} alt={att.title} />
-              ) : (
-                <FileText />
+    <>
+      <AttachmentGroup>
+        {attachments.map((att) => {
+          const href = `/api/attachments/${att.ticketChatAttachmentId}`;
+          const isImage = att.mimeType.startsWith("image/");
+          const isPdf = att.mimeType === "application/pdf";
+
+          return (
+            <Attachment key={att.ticketChatAttachmentId} state="done" size="sm">
+              <AttachmentMedia variant={isImage ? "image" : "icon"}>
+                {isImage ? (
+                  <img src={href} alt={att.title} />
+                ) : (
+                  <FileText />
+                )}
+              </AttachmentMedia>
+              <AttachmentContent>
+                <AttachmentTitle>{att.title}</AttachmentTitle>
+                <AttachmentDescription>
+                  {formatFileSize(att.fileSize)}
+                </AttachmentDescription>
+              </AttachmentContent>
+              <AttachmentActions>
+                {isImage ? (
+                  <AttachmentAction
+                    type="button"
+                    onClick={() => {
+                      setImageLoading(true);
+                      setPreviewImage({ href, title: att.title });
+                    }}
+                    aria-label={`Pratinjau ${att.title}`}
+                  >
+                    <Eye />
+                  </AttachmentAction>
+                ) : isPdf ? (
+                  <AttachmentAction
+                    render={
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      />
+                    }
+                    nativeButton={false}
+                    aria-label={`Buka ${att.title} di tab baru`}
+                  >
+                    <ExternalLink />
+                  </AttachmentAction>
+                ) : (
+                  <AttachmentAction
+                    render={
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        download={att.title}
+                      />
+                    }
+                    nativeButton={false}
+                    aria-label={`Unduh ${att.title}`}
+                  >
+                    <Download />
+                  </AttachmentAction>
+                )}
+              </AttachmentActions>
+            </Attachment>
+          );
+        })}
+      </AttachmentGroup>
+
+      <Dialog
+        open={previewImage !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPreviewImage(null);
+            setImageLoading(false);
+          }
+        }}
+      >
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle className="truncate pr-6">
+              {previewImage?.title}
+            </DialogTitle>
+          </DialogHeader>
+          {previewImage ? (
+            <div className="relative flex min-h-48 items-center justify-center overflow-hidden rounded-md bg-muted/40">
+              {imageLoading && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
+                  <Skeleton className="h-full w-full" />
+                  <div className="absolute flex items-center gap-2 rounded-md bg-background/80 px-3 py-1.5 text-xs text-muted-foreground shadow-sm backdrop-blur-xs">
+                    <Spinner className="size-4" />
+                    <span>Memuat gambar...</span>
+                  </div>
+                </div>
               )}
-            </AttachmentMedia>
-            <AttachmentContent>
-              <AttachmentTitle>{att.title}</AttachmentTitle>
-              <AttachmentDescription>
-                {formatFileSize(att.fileSize)}
-              </AttachmentDescription>
-            </AttachmentContent>
-            <AttachmentActions>
-              <AttachmentAction
-                render={
-                  <a
-                    href={href}
-                    target="_blank"
-                    rel="noreferrer"
-                    download={att.title}
-                  />
-                }
-                nativeButton={false}
-                aria-label={`Unduh ${att.title}`}
-              >
-                <Download />
-              </AttachmentAction>
-            </AttachmentActions>
-          </Attachment>
-        );
-      })}
-    </AttachmentGroup>
+              <img
+                src={previewImage.href}
+                alt={previewImage.title}
+                onLoad={() => setImageLoading(false)}
+                onError={() => setImageLoading(false)}
+                className={`max-h-[75vh] w-auto object-contain transition-opacity duration-200 ${
+                  imageLoading ? "opacity-0" : "opacity-100"
+                }`}
+              />
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -133,8 +223,14 @@ export function TicketChatPanel({
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const [isInternal, setIsInternal] = React.useState(false);
   const [resetCounter, setResetCounter] = React.useState(0);
-  const [selectedFiles, setSelectedFiles] = React.useState<File[]>([]);
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const {
+    fileInputRef,
+    selectedFiles,
+    fileError,
+    handleFileChange,
+    removeFile,
+    clearFiles,
+  } = useAttachmentSelection();
 
   const isSubmitting = fetcher.state !== "idle";
   const wasSubmittingRef = React.useRef(false);
@@ -146,25 +242,10 @@ export function TicketChatPanel({
       wasSubmittingRef.current = false;
       if (fetcher.data?.ok) {
         setResetCounter((c) => c + 1);
-        setSelectedFiles([]);
-        if (fileInputRef.current) {
-          fileInputRef.current.value = "";
-        }
+        clearFiles();
       }
     }
-  }, [fetcher.state, fetcher.data]);
-
-  function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const list = Array.from(event.target.files ?? []);
-    setSelectedFiles(list);
-  }
-
-  function clearFiles() {
-    setSelectedFiles([]);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
-  }
+  }, [fetcher.state, fetcher.data, clearFiles]);
 
   const canSendAny = canPostPublicChat || canWriteInternalNote;
 
@@ -281,7 +362,7 @@ export function TicketChatPanel({
             </Marker>
           ) : null}
 
-          <FieldGroup>
+          <FieldGroup className="gap-3">
             <Field data-invalid={Boolean(fetcher.data?.error) || undefined}>
               <FieldLabel className="sr-only" htmlFor="chat-attachments">
                 Pesan Balasan
@@ -302,6 +383,12 @@ export function TicketChatPanel({
               ) : null}
             </Field>
 
+            <SelectedAttachmentGrid
+              files={selectedFiles}
+              onRemove={removeFile}
+            />
+            {fileError ? <FieldError>{fileError}</FieldError> : null}
+
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3">
                 <input
@@ -309,6 +396,7 @@ export function TicketChatPanel({
                   id="chat-attachments"
                   type="file"
                   name="attachments"
+                  accept={ATTACHMENT_ACCEPT_ATTR}
                   multiple
                   onChange={handleFileChange}
                   className="hidden"
@@ -322,23 +410,6 @@ export function TicketChatPanel({
                   <Paperclip data-icon="inline-start" />
                   Lampirkan File
                 </Button>
-
-                {selectedFiles.length > 0 ? (
-                  <div className="flex items-center gap-1.5">
-                    <Badge variant="secondary">
-                      {selectedFiles.length} file dipilih
-                    </Badge>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={clearFiles}
-                      aria-label="Hapus file terpilih"
-                    >
-                      <X />
-                    </Button>
-                  </div>
-                ) : null}
 
                 {canWriteInternalNote ? (
                   <Field orientation="horizontal" className="w-auto">

@@ -33,7 +33,7 @@ import {
   getTicketPermissions,
   type TicketAccessTarget,
 } from "./rbac.server";
-import { uploadAttachmentFile, validateAttachmentFile } from "./storage.server";
+import { uploadAttachmentFile, validateAttachmentList } from "./storage.server";
 import { extractPlainText, isTiptapEmpty, type TiptapDoc } from "./tiptap";
 
 export type TicketStatus =
@@ -235,11 +235,9 @@ export async function createTicket(
     files: File[];
   }
 ) {
-  for (const file of input.files) {
-    const err = validateAttachmentFile(file);
-    if (err) {
-      throw new Error(err);
-    }
+  const listErr = validateAttachmentList(input.files);
+  if (listErr) {
+    throw new Error(listErr);
   }
 
   const topicRows = await db
@@ -937,17 +935,22 @@ export async function addTicketChatMessage(
   if (isTiptapEmpty(input.bodyChat) && input.files.length === 0) {
     throw new Error("Pesan atau lampiran tidak boleh kosong.");
   }
-  for (const file of input.files) {
-    const err = validateAttachmentFile(file);
-    if (err) {
-      throw new Error(err);
-    }
+  const listErr = validateAttachmentList(input.files);
+  if (listErr) {
+    throw new Error(listErr);
   }
 
   const membership =
     ctx.memberships.find((m) => m.orgTeamId === info.ticketRow.assignedTeamId) ??
     ctx.memberships[0] ??
     null;
+
+  const stored =
+    input.files.length > 0
+      ? await Promise.all(
+          input.files.map((file) => uploadAttachmentFile(ticketId, file))
+        )
+      : [];
 
   const [chat] = await db
     .insert(ticketChatsTable)
@@ -960,10 +963,7 @@ export async function addTicketChatMessage(
     })
     .returning();
 
-  if (input.files.length > 0) {
-    const stored = await Promise.all(
-      input.files.map((file) => uploadAttachmentFile(ticketId, file))
-    );
+  if (stored.length > 0) {
     await db.insert(ticketChatAttachmentsTable).values(
       stored.map((sf) => ({
         ticketId,
